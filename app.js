@@ -30,6 +30,7 @@
     weeklyProgressFill: document.getElementById("weeklyProgressFill"),
     weeklyProgressLabel: document.getElementById("weeklyProgressLabel"),
     themeToggleBtn: document.getElementById("themeToggleBtn"),
+    improveAllAiBtn: document.getElementById("improveAllAiBtn"),
     totalHoursFormatted: document.getElementById("totalHoursFormatted"),
     totalEntries: document.getElementById("totalEntries"),
     jsonPreview: document.getElementById("jsonPreview"),
@@ -683,6 +684,55 @@
     }
   }
 
+  async function handleImproveAllActions() {
+    const btn = els.improveAllAiBtn;
+    if (!btn) return;
+
+    const allActions = [];
+    state.days.forEach((day) => {
+      day.actions.forEach((action) => allActions.push(action));
+    });
+
+    if (allActions.length === 0) {
+      showToast("Keine Einträge zum Verbessern vorhanden.");
+      return;
+    }
+
+    const apiKey = (els.geminiApiKey.value || "").trim();
+    const originalLabel = btn.textContent;
+    btn.disabled = true;
+
+    let count = 0;
+    try {
+      for (const action of allActions) {
+        count += 1;
+        btn.textContent = `Wird verbessert (${count}/${allActions.length})...`;
+
+        let result;
+        if (apiKey) {
+          try {
+            result = await improveWithGeminiApi(action, apiKey);
+          } catch {
+            result = improveLocally(action);
+          }
+        } else {
+          result = improveLocally(action);
+        }
+
+        action.title = result.title;
+        action.description = result.description;
+      }
+
+      saveState();
+      renderDays();
+      updateSummaryAndPreview();
+      showToast(`Alle ${allActions.length} Einträge in Stichpunkte optimiert.`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = originalLabel;
+    }
+  }
+
   function addActionToDay(dayId, focusNewTitle = false) {
     const day = state.days.find((d) => d.id === dayId);
     if (!day) return;
@@ -1084,6 +1134,9 @@
     els.exportJsonBtn.addEventListener("click", exportJsonFile);
     els.copyJsonBtn.addEventListener("click", copyJsonToClipboard);
     els.importJsonInput.addEventListener("change", importJsonFile);
+    if (els.improveAllAiBtn) {
+      els.improveAllAiBtn.addEventListener("click", handleImproveAllActions);
+    }
 
     els.resetAllBtn.addEventListener("click", () => {
       state = createInitialState();
