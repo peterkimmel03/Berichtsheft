@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Berichtsheft-Generator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-badge" aria-hidden="true">BH</div>
+        <div>
+          <h1>Berichtsheft-Generator</h1>
+          <p class="subtitle">Beliebig viele Aktionen pro Tag, automatische Mittagspause (12–13 Uhr) &amp; JSON-Export</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="themeToggleBtn" class="btn btn-secondary" title="Hell/Dunkel umschalten">🌙</button>
+        <label class="btn btn-secondary file-btn" title="Vorhandene JSON-Datei laden">
+          JSON importieren
+          <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
+        </label>
+        <button type="button" id="copyJsonBtn" class="btn btn-secondary">JSON kopieren</button>
+        <button type="button" id="exportJsonBtn" class="btn btn-primary">JSON exportieren</button>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <section class="card meta-card" aria-labelledby="meta-heading">
+        <div class="card-header">
+          <h2 id="meta-heading">Stammdaten &amp; Zeitraum</h2>
+          <div class="header-actions-inline">
+            <button type="button" id="toggleAiSettingsBtn" class="btn btn-secondary btn-sm">KI-Einstellungen</button>
+            <button type="button" id="resetAllBtn" class="btn btn-ghost btn-sm">Alles zurücksetzen</button>
+          </div>
+        </div>
+        <div class="meta-grid">
+          <div class="field">
+            <label for="traineeName">Name (Auszubildende/r)</label>
+            <input type="text" id="traineeName" placeholder="z. B. Max Mustermann" />
+          </div>
+          <div class="field">
+            <label for="profession">Ausbildungsberuf / Abteilung</label>
+            <input type="text" id="profession" placeholder="z. B. Fachinformatiker/in AE" />
+          </div>
+          <div class="field field-sm">
+            <label for="weekType">Wochentyp (JSON)</label>
+            <select id="weekType">
+              <option value="BETRIEB">BETRIEB</option>
+              <option value="SCHULE">SCHULE</option>
+            </select>
+          </div>
+          <div class="field field-sm">
+            <label for="trainingYear">Ausbildungsjahr</label>
+            <select id="trainingYear">
+              <option value="1">1. Lehrjahr</option>
+              <option value="2">2. Lehrjahr</option>
+              <option value="3">3. Lehrjahr</option>
+              <option value="4">4. Lehrjahr</option>
+            </select>
+          </div>
+          <div class="field field-sm">
+            <label for="calendarWeek">Kalenderwoche (KW)</label>
+            <input type="number" id="calendarWeek" min="1" max="53" placeholder="z. B. 48" />
+          </div>
+          <div class="field field-sm">
+            <label for="weekStart">Woche von</label>
+            <input type="date" id="weekStart" />
+          </div>
+          <div class="field field-sm">
+            <label for="weekEnd">Woche bis</label>
+            <input type="date" id="weekEnd" />
+          </div>
+        </div>
+
+        <div id="aiSettingsPanel" class="ai-settings-panel" hidden>
+          <div class="ai-settings-inner">
+            <div class="field">
+              <label for="geminiApiKey">Optional: Gemini API-Key (für echte KI-Textverbesserung)</label>
+              <input type="password" id="geminiApiKey" placeholder="AIza... (leer lassen für integrierte Offline-Optimierung)" autocomplete="off" />
+            </div>
+            <p class="ai-settings-hint">
+              Ohne API-Key nutzt „Mit KI verbessern“ eine integrierte lokale Formulierungshilfe für Berichtshefte. Der Key wird nur lokal in deinem Browser gespeichert.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="summary-bar" aria-label="Zusammenfassung">
+        <div class="stat-card">
+          <span class="stat-label">Gesamtstunden (dezimal)</span>
+          <strong class="stat-value" id="totalHoursDecimal">0,00 Std.</strong>
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill" id="weeklyProgressFill"></div>
+          </div>
+          <span class="stat-sub" id="weeklyProgressLabel">0 % von 40,00 Std.</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Gesamtzeit (hh:mm)</span>
+          <strong class="stat-value" id="totalHoursFormatted">00:00 h</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Erfasste Aktionen / Tage</span>
+          <strong class="stat-value" id="totalEntries">0 / 0</strong>
+        </div>
+      </section>
+
+      <section class="card entries-card" aria-labelledby="entries-heading">
+        <div class="card-header">
+          <div>
+            <h2 id="entries-heading">Tätigkeitsnachweise nach Tagen</h2>
+            <p class="card-hint">
+              Pro Tag beliebig viele Aktionen anlegen (Tastenkombination: <strong>Strg + Enter</strong> fügt direkt im aktuellen Tag eine neue Aktion hinzu). Zwischen <strong>12:00 und 13:00 Uhr</strong> wird automatisch bis zu 1 Std. Mittagspause abgezogen (nicht im JSON).
+            </p>
+          </div>
+          <div class="entry-toolbar">
+            <button type="button" id="fillWeekBtn" class="btn btn-secondary btn-sm">Mo–Fr Vorlage</button>
+            <button type="button" id="addDayBtn" class="btn btn-primary btn-sm">+ Neuen Tag hinzufügen</button>
+          </div>
+        </div>
+
+        <div id="daysList" class="days-list"></div>
+      </section>
+
+      <section class="card preview-card" aria-labelledby="preview-heading">
+        <div class="card-header">
+          <h2 id="preview-heading">Live JSON-Vorschau</h2>
+          <span id="saveStatus" class="save-status">Automatisch gespeichert</span>
+        </div>
+        <pre id="jsonPreview" class="json-preview" tabindex="0"></pre>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <template id="dayTemplate">
+    <section class="day-group">
+      <header class="day-header">
+        <div class="day-title-group">
+          <span class="weekday-pill" data-role="weekday">Mo</span>
+          <div class="field day-date-field">
+            <label>Datum</label>
+            <input type="date" data-role="dayDate" />
+          </div>
+          <div class="day-totals">
+            <span class="day-total-decimal" data-role="dayTotalDecimal">0,00 Std.</span>
+            <span class="day-total-hhmm" data-role="dayTotalHhmm">00:00 h</span>
+          </div>
+        </div>
+        <div class="day-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-action="add-action">+ Aktion an diesem Tag</button>
+          <button type="button" class="btn-icon remove-btn" data-action="remove-day" title="Ganzen Tag entfernen" aria-label="Ganzen Tag entfernen">
+            &times;
+          </button>
+        </div>
+      </header>
+
+      <div class="day-entries" data-role="dayEntries"></div>
+      <footer class="day-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-action="add-action-bottom">+ Aktion an diesem Tag (Strg + Enter)</button>
+      </footer>
+    </section>
+  </template>
+
+  <template id="entryTemplate">
+    <article class="entry-row">
+      <div class="entry-top">
+        <div class="entry-title-group">
+          <div class="field field-title">
+            <label>Überschrift der Aktion</label>
+            <input type="text" data-field="title" placeholder="z. B. API-Endpunkte implementiert" />
+          </div>
+          <div class="field field-category">
+            <label>Bereich</label>
+            <select data-field="category">
+              <option value="Betrieb">Betrieb</option>
+              <option value="Berufsschule">Berufsschule</option>
+              <option value="Überbetrieblich">Überbetrieblich</option>
+              <option value="Urlaub / Frei">Urlaub / Frei</option>
+              <option value="Krank">Krank</option>
+            </select>
+          </div>
+          <div class="field field-subject">
+            <label>Fach-ID (Schule)</label>
+            <input type="number" data-field="subject" min="1" placeholder="z. B. 13" />
+          </div>
+        </div>
+
+        <div class="entry-time-group">
+          <div class="field">
+            <label>Startzeit</label>
+            <input type="time" data-field="startTime" />
+          </div>
+          <div class="field">
+            <label>Endzeit</label>
+            <input type="time" data-field="endTime" />
+          </div>
+          <div class="hours-badge" data-role="hoursDisplay">
+            <span class="hours-decimal">0,00 Std.</span>
+            <span class="hours-hhmm">00:00 h</span>
+            <span class="lunch-note" data-role="lunchNote" hidden></span>
+          </div>
+          <button type="button" class="btn-icon remove-btn" data-action="remove" title="Aktion entfernen" aria-label="Aktion entfernen">
+            &times;
+          </button>
+        </div>
+      </div>
+
+      <div class="entry-body">
+        <div class="entry-body-header">
+          <label>Ausgeführte Tätigkeiten / Lerninhalte</label>
+          <button type="button" class="btn btn-ai btn-sm" data-action="improve-ai">
+            ✨ Mit KI verbessern
+          </button>
+        </div>
+        <div class="field">
+          <textarea data-field="description" rows="5" placeholder="Stichpunkte oder Fließtext eingeben – bei Bedarf mit KI als Stichpunkte formatieren lassen..."></textarea>
+        </div>
+        <p class="entry-warning" data-role="warning" hidden></p>
+      </div>
+    </article>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>
