@@ -295,7 +295,7 @@
       meta: {
         traineeName: "",
         profession: "",
-        weekType: "BETRIEB",
+        weekType: "FIRMA",
         trainingYear: "1",
         calendarWeek: String(getIsoWeek(monday)),
         weekStart: toIsoDate(monday),
@@ -311,6 +311,9 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.days)) {
+          if (parsed.meta && parsed.meta.weekType === "BETRIEB") {
+            parsed.meta.weekType = "FIRMA";
+          }
           return parsed;
         }
       }
@@ -421,8 +424,8 @@
         } else {
           entries[dayKey].work_entries.push({
             id: nextId++,
-            title: (action.title || "").trim(),
-            topic_description: htmlContent,
+            ticket_name: (action.title || "").trim(),
+            description: formatDescriptionAsHtml("", action.description),
             hours: hoursStr,
           });
         }
@@ -432,7 +435,7 @@
     return {
       app: "Berichtsheft_FISASP",
       version: "1.0",
-      week_type: state.meta.weekType || "BETRIEB",
+      week_type: state.meta.weekType || "FIRMA",
       entries,
     };
   }
@@ -917,12 +920,12 @@
           let currentStart = "08:00";
 
           (dayObj.work_entries || []).forEach((w) => {
-            const parsedText = htmlToEditorText(w.topic_description || w.description || "");
+            const parsedText = htmlToEditorText(w.description || w.topic_description || "");
             const hrs = parseFloat(w.hours) || 0;
             const endTime = hoursToEndTime(currentStart, hrs);
             actions.push({
               id: makeId(),
-              title: w.title || parsedText.title,
+              title: w.ticket_name || w.title || parsedText.title,
               category: "Betrieb",
               subject: 13,
               startTime: currentStart,
@@ -953,7 +956,8 @@
           }
         });
 
-        state.meta.weekType = data.week_type || "BETRIEB";
+        state.meta.weekType =
+          data.week_type === "BETRIEB" ? "FIRMA" : (data.week_type || "FIRMA");
         if (importedDays.length > 0) {
           state.days = importedDays;
         }
