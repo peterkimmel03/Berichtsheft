@@ -816,6 +816,11 @@
         const rowEl = entryFragment.querySelector(".entry-row");
         rowEl.dataset.actionId = action.id;
 
+        const subjectField = rowEl.querySelector(".field-subject");
+        if (subjectField) {
+          subjectField.hidden = state.meta.weekType !== "SCHULE";
+        }
+
         const fields = rowEl.querySelectorAll("[data-field]");
         fields.forEach((input) => {
           const key = input.dataset.field;
@@ -859,7 +864,7 @@
   function renderMeta() {
     els.traineeName.value = state.meta.traineeName || "";
     els.profession.value = state.meta.profession || "";
-    els.weekType.value = state.meta.weekType || "BETRIEB";
+    els.weekType.value = state.meta.weekType || "FIRMA";
     els.trainingYear.value = state.meta.trainingYear || "1";
     els.calendarWeek.value = state.meta.calendarWeek || "";
     els.weekStart.value = state.meta.weekStart || "";
@@ -886,6 +891,9 @@
             state.meta.calendarWeek = String(getIsoWeek(startDate));
             els.calendarWeek.value = state.meta.calendarWeek;
           }
+        }
+        if (key === "weekType") {
+          renderDays();
         }
         saveState();
         updateSummaryAndPreview();

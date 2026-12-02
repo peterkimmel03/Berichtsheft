@@ -114,6 +114,17 @@ body {
   gap: 18px;
 }
 
+.main-grid > *,
+.days-list > *,
+.day-group,
+.entry-row {
+  min-width: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -179,6 +190,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
 }
 
 .field label {
@@ -197,6 +209,9 @@ body {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 8px 10px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
@@ -369,11 +384,13 @@ body {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px;
-  flex: 1 1 320px;
+  flex: 1 1 280px;
+  min-width: 0;
 }
 
 .field-title {
-  flex: 1 1 220px;
+  flex: 1 1 200px;
+  min-width: 0;
 }
 
 .field-category {
