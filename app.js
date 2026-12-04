@@ -777,15 +777,18 @@
       );
       const removeDayBtn = dayEl.querySelector('[data-action="remove-day"]');
 
-      const isCollapsed = Boolean(day.collapsed);
+      const isCollapsed = day.collapsed !== false;
+      day.collapsed = isCollapsed;
       dayEl.classList.toggle("is-collapsed", isCollapsed);
       if (toggleDayBtn) {
         toggleDayBtn.setAttribute("aria-expanded", String(!isCollapsed));
         toggleDayBtn.addEventListener("click", () => {
-          day.collapsed = !day.collapsed;
-          dayEl.classList.toggle("is-collapsed", day.collapsed);
-          toggleDayBtn.setAttribute("aria-expanded", String(!day.collapsed));
+          const willOpen = day.collapsed !== false;
+          state.days.forEach((d) => {
+            d.collapsed = willOpen ? d.id !== day.id : true;
+          });
           saveState();
+          renderDays();
         });
       }
 
