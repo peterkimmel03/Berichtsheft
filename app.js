@@ -770,11 +770,24 @@
 
       const dayDateInput = dayEl.querySelector('[data-role="dayDate"]');
       const dayEntriesEl = dayEl.querySelector('[data-role="dayEntries"]');
+      const toggleDayBtn = dayEl.querySelector('[data-action="toggle-day"]');
       const addActionBtn = dayEl.querySelector('[data-action="add-action"]');
       const addActionBottomBtn = dayEl.querySelector(
         '[data-action="add-action-bottom"]'
       );
       const removeDayBtn = dayEl.querySelector('[data-action="remove-day"]');
+
+      const isCollapsed = Boolean(day.collapsed);
+      dayEl.classList.toggle("is-collapsed", isCollapsed);
+      if (toggleDayBtn) {
+        toggleDayBtn.setAttribute("aria-expanded", String(!isCollapsed));
+        toggleDayBtn.addEventListener("click", () => {
+          day.collapsed = !day.collapsed;
+          dayEl.classList.toggle("is-collapsed", day.collapsed);
+          toggleDayBtn.setAttribute("aria-expanded", String(!day.collapsed));
+          saveState();
+        });
+      }
 
       dayDateInput.value = day.date || "";
       dayDateInput.addEventListener("input", () => {

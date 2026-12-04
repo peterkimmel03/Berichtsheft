@@ -358,6 +358,24 @@ body {
   justify-content: flex-end;
 }
 
+.day-toggle-btn {
+  font-size: 0.95rem;
+  transition: transform 0.15s ease;
+}
+
+.day-group.is-collapsed .day-toggle-btn {
+  transform: rotate(-90deg);
+}
+
+.day-group.is-collapsed .day-header {
+  border-bottom: none;
+}
+
+.day-group.is-collapsed .day-entries,
+.day-group.is-collapsed .day-footer {
+  display: none;
+}
+
 .field-subject {
   flex: 0 1 112px;
 }
