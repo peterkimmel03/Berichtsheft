@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Berichtsheft-Generator</title>
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
   <div class="app-shell">
@@ -138,28 +138,50 @@
   </div>
 
   <div id="notebookBackdrop" class="notebook-backdrop" hidden></div>
-  <aside id="notebookDrawer" class="notebook-drawer" aria-label="Notizbuch" hidden>
+  <aside id="notebookDrawer" class="notebook-drawer notebook-workspace" aria-label="Notizbuch" hidden>
     <header class="notebook-header">
       <div>
         <h2>📓 Notizbuch</h2>
-        <p class="card-hint">Ideen &amp; Stichpunkte festhalten und mit 1 Klick übernehmen</p>
+        <p class="card-hint">Strukturiert wie OneNote &amp; Samsung Notes – mit 1 Klick ins Berichtsheft</p>
       </div>
-      <button type="button" id="notebookCloseBtn" class="btn-icon" title="Notizbuch schließen" aria-label="Notizbuch schließen">&times;</button>
+      <div class="notebook-header-actions">
+        <button type="button" id="newNoteBtn" class="btn btn-primary btn-sm">+ Neue Notiz</button>
+        <button type="button" id="notebookCloseBtn" class="btn-icon" title="Notizbuch schließen" aria-label="Notizbuch schließen">&times;</button>
+      </div>
     </header>
 
-    <form id="notebookForm" class="notebook-form">
-      <div class="field">
-        <label for="noteTitleInput">Überschrift / Thema</label>
-        <input type="text" id="noteTitleInput" placeholder="z. B. Netzwerk-Übungen" required />
+    <div class="notebook-body">
+      <div class="notebook-sidebar">
+        <div class="notebook-search-wrap">
+          <input type="search" id="noteSearchInput" placeholder="🔍 Notizen durchsuchen..." />
+        </div>
+        <div id="noteFoldersList" class="note-folders-list"></div>
+        <div id="notesList" class="notes-list"></div>
       </div>
-      <div class="field">
-        <label for="noteBodyInput">Notizen</label>
-        <textarea id="noteBodyInput" rows="4" placeholder="Was hast du gemacht oder gelernt?"></textarea>
-      </div>
-      <button type="submit" class="btn btn-primary btn-sm">+ Notiz speichern</button>
-    </form>
 
-    <div id="notesList" class="notes-list"></div>
+      <form id="notebookForm" class="notebook-editor">
+        <div class="notebook-editor-top">
+          <input type="text" id="noteTitleInput" class="note-editor-title" placeholder="Titel der Notiz..." required />
+          <div class="notebook-editor-meta">
+            <select id="noteFolderSelect" title="Ordner wählen">
+              <option value="Betrieb">💼 Betrieb</option>
+              <option value="Berufsschule">🎓 Berufsschule</option>
+              <option value="Übungen">🛠️ Übungen</option>
+              <option value="Allgemein">📝 Allgemein</option>
+            </select>
+            <button type="button" id="notePinBtn" class="btn btn-secondary btn-sm" title="Notiz anheften">📌 Anheften</button>
+          </div>
+        </div>
+        <textarea id="noteBodyInput" class="note-editor-body" placeholder="Schreibe hier deine Notizen, Stichpunkte oder Code-Schnipsel..."></textarea>
+        <div class="notebook-editor-footer">
+          <button type="button" id="noteDeleteBtn" class="btn btn-ghost btn-sm" hidden>🗑️ Löschen</button>
+          <div class="notebook-editor-footer-right">
+            <button type="button" id="noteTransferBtn" class="btn btn-secondary btn-sm">➕ Ins Berichtsheft</button>
+            <button type="submit" class="btn btn-primary btn-sm">💾 Speichern</button>
+          </div>
+        </div>
+      </form>
+    </div>
   </aside>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -249,6 +271,6 @@
     </article>
   </template>
 
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

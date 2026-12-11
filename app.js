@@ -1291,12 +1291,25 @@
     const closeBtn = document.getElementById("notebookCloseBtn");
     const backdrop = document.getElementById("notebookBackdrop");
     const drawer = document.getElementById("notebookDrawer");
+    const newNoteBtn = document.getElementById("newNoteBtn");
+    const searchInput = document.getElementById("noteSearchInput");
+    const foldersList = document.getElementById("noteFoldersList");
+    const notesList = document.getElementById("notesList");
     const form = document.getElementById("notebookForm");
     const titleInput = document.getElementById("noteTitleInput");
+    const folderSelect = document.getElementById("noteFolderSelect");
+    const pinBtn = document.getElementById("notePinBtn");
     const bodyInput = document.getElementById("noteBodyInput");
-    const notesList = document.getElementById("notesList");
+    const deleteBtn = document.getElementById("noteDeleteBtn");
+    const transferBtn = document.getElementById("noteTransferBtn");
 
     if (!toggleBtn || !drawer || !form || !notesList) return;
+
+    const FOLDERS = ["Alle", "Betrieb", "Berufsschule", "Übungen", "Allgemein"];
+    let activeFolder = "Alle";
+    let searchQuery = "";
+    let activeNoteId = null;
+    let draftPinned = false;
 
     let notes = [];
     try {
@@ -1315,9 +1328,38 @@
       }
     };
 
+    const updatePinBtnUI = (pinned) => {
+      if (!pinBtn) return;
+      pinBtn.classList.toggle("btn-primary", pinned);
+      pinBtn.classList.toggle("btn-secondary", !pinned);
+      pinBtn.textContent = pinned ? "📌 Angeheftet" : "📌 Anheften";
+    };
+
+    const loadNoteIntoEditor = (note) => {
+      if (!note) {
+        activeNoteId = null;
+        titleInput.value = "";
+        bodyInput.value = "";
+        if (folderSelect) folderSelect.value = activeFolder === "Alle" ? "Betrieb" : activeFolder;
+        draftPinned = false;
+        updatePinBtnUI(false);
+        if (deleteBtn) deleteBtn.hidden = true;
+        return;
+      }
+      activeNoteId = note.id;
+      titleInput.value = note.title || "";
+      bodyInput.value = note.body || "";
+      if (folderSelect) folderSelect.value = note.folder || "Allgemein";
+      draftPinned = Boolean(note.pinned);
+      updatePinBtnUI(draftPinned);
+      if (deleteBtn) deleteBtn.hidden = false;
+    };
+
     const openDrawer = () => {
       drawer.hidden = false;
       if (backdrop) backdrop.hidden = false;
+      renderFolders();
+      renderNotes();
       titleInput.focus();
     };
 
@@ -1326,11 +1368,10 @@
       if (backdrop) backdrop.hidden = true;
     };
 
-    const transferNoteToReport = (note) => {
+    const transferToReport = (title, body, folder) => {
       if (!state.days || state.days.length === 0) {
         state.days = buildWeekDays(state.meta.weekStart);
       }
-      // Prefer currently expanded day, otherwise first day (Montag)
       let targetDay = state.days.find((d) => d.collapsed === false);
       if (!targetDay) {
         targetDay = state.days[0];
@@ -1340,14 +1381,16 @@
       });
 
       const defaultCategory =
-        state.meta.weekType === "SCHULE" ? "Berufsschule" : "Betrieb";
+        folder === "Berufsschule" || state.meta.weekType === "SCHULE"
+          ? "Berufsschule"
+          : "Betrieb";
       const lastAction = targetDay.actions[targetDay.actions.length - 1];
       const nextStart =
         lastAction && lastAction.endTime ? lastAction.endTime : "08:00";
 
       const newAction = createDefaultAction(nextStart, "", defaultCategory);
-      newAction.title = note.title || "";
-      newAction.description = note.body || "";
+      newAction.title = title || "";
+      newAction.description = body || "";
       targetDay.actions.push(newAction);
 
       saveState();
@@ -1357,60 +1400,73 @@
       showToast("Notiz ins Berichtsheft übernommen.");
     };
 
+    const renderFolders = () => {
+      if (!foldersList) return;
+      foldersList.innerHTML = "";
+      FOLDERS.forEach((folder) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "note-folder-pill" + (activeFolder === folder ? " is-active" : "");
+        btn.textContent = folder;
+        btn.addEventListener("click", () => {
+          activeFolder = folder;
+          renderFolders();
+          renderNotes();
+        });
+        foldersList.appendChild(btn);
+      });
+    };
+
     const renderNotes = () => {
       notesList.innerHTML = "";
-      if (notes.length === 0) {
+      const q = searchQuery.trim().toLowerCase();
+      const filtered = notes
+        .filter((n) => activeFolder === "Alle" || (n.folder || "Allgemein") === activeFolder)
+        .filter(
+          (n) =>
+            !q ||
+            (n.title || "").toLowerCase().includes(q) ||
+            (n.body || "").toLowerCase().includes(q)
+        )
+        .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+
+      if (filtered.length === 0) {
         const empty = document.createElement("p");
         empty.className = "card-hint";
-        empty.textContent = "Noch keine Notizen vorhanden.";
+        empty.textContent = q
+          ? "Keine passenden Notizen gefunden."
+          : "Noch keine Notizen in diesem Ordner.";
         notesList.appendChild(empty);
         return;
       }
 
-      notes.forEach((note) => {
+      filtered.forEach((note) => {
         const card = document.createElement("article");
-        card.className = "note-card";
+        card.className = "note-card" + (note.id === activeNoteId ? " is-active" : "");
 
         const header = document.createElement("div");
         header.className = "note-card-header";
 
-        const titleWrap = document.createElement("div");
         const h3 = document.createElement("h3");
         h3.className = "note-card-title";
-        h3.textContent = note.title || "Ohne Titel";
+        h3.textContent = (note.pinned ? "📌 " : "") + (note.title || "Ohne Titel");
+
         const dateSpan = document.createElement("span");
         dateSpan.className = "note-card-date";
-        dateSpan.textContent = note.createdAt || "";
-        titleWrap.append(h3, dateSpan);
+        dateSpan.textContent = `${note.folder || "Allgemein"} · ${note.createdAt || ""}`;
 
-        const delBtn = document.createElement("button");
-        delBtn.type = "button";
-        delBtn.className = "btn-icon";
-        delBtn.title = "Notiz löschen";
-        delBtn.setAttribute("aria-label", "Notiz löschen");
-        delBtn.innerHTML = "&times;";
-        delBtn.addEventListener("click", () => {
-          notes = notes.filter((n) => n.id !== note.id);
-          saveNotes();
-          renderNotes();
-        });
-
-        header.append(titleWrap, delBtn);
+        header.append(h3);
 
         const body = document.createElement("p");
         body.className = "note-card-body";
-        body.textContent = note.body || "";
+        const preview = (note.body || "").trim();
+        body.textContent = preview.length > 90 ? preview.slice(0, 90) + "…" : preview;
 
-        const actions = document.createElement("div");
-        actions.className = "note-card-actions";
-        const transferBtn = document.createElement("button");
-        transferBtn.type = "button";
-        transferBtn.className = "btn btn-primary btn-sm";
-        transferBtn.textContent = "➕ Ins Berichtsheft";
-        transferBtn.addEventListener("click", () => transferNoteToReport(note));
-        actions.appendChild(transferBtn);
-
-        card.append(header, body, actions);
+        card.append(header, dateSpan, body);
+        card.addEventListener("click", () => {
+          loadNoteIntoEditor(note);
+          renderNotes();
+        });
         notesList.appendChild(card);
       });
     };
@@ -1419,31 +1475,95 @@
     if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
     if (backdrop) backdrop.addEventListener("click", closeDrawer);
 
+    if (newNoteBtn) {
+      newNoteBtn.addEventListener("click", () => {
+        loadNoteIntoEditor(null);
+        renderNotes();
+        titleInput.focus();
+      });
+    }
+
+    if (searchInput) {
+      searchInput.addEventListener("input", () => {
+        searchQuery = searchInput.value;
+        renderNotes();
+      });
+    }
+
+    if (pinBtn) {
+      pinBtn.addEventListener("click", () => {
+        draftPinned = !draftPinned;
+        updatePinBtnUI(draftPinned);
+      });
+    }
+
+    if (deleteBtn) {
+      deleteBtn.addEventListener("click", () => {
+        if (!activeNoteId) return;
+        notes = notes.filter((n) => n.id !== activeNoteId);
+        saveNotes();
+        loadNoteIntoEditor(null);
+        renderNotes();
+        showToast("Notiz gelöscht.");
+      });
+    }
+
+    if (transferBtn) {
+      transferBtn.addEventListener("click", () => {
+        const title = titleInput.value.trim();
+        const body = bodyInput.value.trim();
+        if (!title && !body) {
+          showToast("Bitte zuerst Titel oder Text eingeben.");
+          return;
+        }
+        transferToReport(title, body, folderSelect ? folderSelect.value : "Betrieb");
+      });
+    }
+
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const title = titleInput.value.trim();
       const body = bodyInput.value.trim();
       if (!title && !body) return;
 
-      const now = new Date();
-      notes.unshift({
-        id: makeId(),
-        title: title || "Notiz",
-        body,
-        createdAt: now.toLocaleString("de-DE", {
-          day: "2-digit",
-          month: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
+      const folder = folderSelect ? folderSelect.value : "Allgemein";
+      const nowStr = new Date().toLocaleString("de-DE", {
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
       });
+
+      if (activeNoteId) {
+        const existing = notes.find((n) => n.id === activeNoteId);
+        if (existing) {
+          existing.title = title || "Notiz";
+          existing.body = body;
+          existing.folder = folder;
+          existing.pinned = draftPinned;
+          existing.createdAt = nowStr;
+        }
+      } else {
+        const newNote = {
+          id: makeId(),
+          title: title || "Notiz",
+          body,
+          folder,
+          pinned: draftPinned,
+          createdAt: nowStr,
+        };
+        notes.unshift(newNote);
+        activeNoteId = newNote.id;
+        if (deleteBtn) deleteBtn.hidden = false;
+      }
+
       saveNotes();
       renderNotes();
-      form.reset();
-      titleInput.focus();
       showToast("Notiz gespeichert.");
     });
 
+    loadNoteIntoEditor(null);
+    renderFolders();
     renderNotes();
   }
 
