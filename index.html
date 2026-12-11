@@ -18,6 +18,7 @@
       </div>
 
       <div class="topbar-actions">
+        <button type="button" id="notebookToggleBtn" class="btn btn-secondary" title="Notizbuch öffnen">📓 Notizbuch</button>
         <button type="button" id="themeToggleBtn" class="btn btn-secondary" title="Hell/Dunkel umschalten">🌙</button>
         <button type="button" id="improveAllAiBtn" class="btn btn-ai" title="Alle Einträge im gesamten Berichtsheft mit KI verbessern">✨ Alles mit KI verbessern</button>
         <label class="btn btn-secondary file-btn" title="Vorhandene JSON-Datei laden">
@@ -136,6 +137,31 @@
     </main>
   </div>
 
+  <div id="notebookBackdrop" class="notebook-backdrop" hidden></div>
+  <aside id="notebookDrawer" class="notebook-drawer" aria-label="Notizbuch" hidden>
+    <header class="notebook-header">
+      <div>
+        <h2>📓 Notizbuch</h2>
+        <p class="card-hint">Ideen &amp; Stichpunkte festhalten und mit 1 Klick übernehmen</p>
+      </div>
+      <button type="button" id="notebookCloseBtn" class="btn-icon" title="Notizbuch schließen" aria-label="Notizbuch schließen">&times;</button>
+    </header>
+
+    <form id="notebookForm" class="notebook-form">
+      <div class="field">
+        <label for="noteTitleInput">Überschrift / Thema</label>
+        <input type="text" id="noteTitleInput" placeholder="z. B. Netzwerk-Übungen" required />
+      </div>
+      <div class="field">
+        <label for="noteBodyInput">Notizen</label>
+        <textarea id="noteBodyInput" rows="4" placeholder="Was hast du gemacht oder gelernt?"></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">+ Notiz speichern</button>
+    </form>
+
+    <div id="notesList" class="notes-list"></div>
+  </aside>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <template id="dayTemplate">
@@ -193,13 +219,9 @@
         </div>
 
         <div class="entry-time-group">
-          <div class="field">
-            <label>Startzeit</label>
-            <input type="time" data-field="startTime" />
-          </div>
-          <div class="field">
-            <label>Endzeit</label>
-            <input type="time" data-field="endTime" />
+          <div class="time-slots-wrapper">
+            <div class="time-slots-list" data-role="timeSlotsContainer"></div>
+            <button type="button" class="btn btn-secondary btn-sm add-slot-btn" data-action="add-timeslot">+ Zeitslot</button>
           </div>
           <div class="hours-badge" data-role="hoursDisplay">
             <span class="hours-decimal">0,00 Std.</span>

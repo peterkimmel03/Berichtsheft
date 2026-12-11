@@ -201,49 +201,64 @@
     return { title: "", description: lines.join("\n") };
   }
 
+  function getActionTimeSlots(action) {
+    if (Array.isArray(action.timeSlots) && action.timeSlots.length > 0) {
+      return action.timeSlots;
+    }
+    return [
+      {
+        startTime: action.startTime || "08:00",
+        endTime: action.endTime || "16:30",
+      },
+    ];
+  }
+
   /**
-   * Berechnet die Netto-Dauer einer Aktion und zieht automatisch
-   * eine bis zu 60-minütige Mittagspause im Zeitfenster 12:00–13:00 Uhr ab.
+   * Berechnet die Netto-Dauer einer Aktion (über alle Zeitslots) und zieht
+   * automatisch eine bis zu 60-minütige Mittagspause im Zeitfenster 12:00–13:00 Uhr ab.
    */
   function calculateActionDuration(action) {
-    const startMin = parseTimeToMinutes(action.startTime);
-    const endMin = parseTimeToMinutes(action.endTime);
+    const slots = getActionTimeSlots(action);
+    let totalNetMinutes = 0;
+    let totalLunchDeducted = 0;
 
-    if (startMin === null || endMin === null) {
-      return {
-        valid: true,
-        minutes: 0,
-        hoursDecimal: 0,
-        formatted: "00:00",
-        lunchDeductedMinutes: 0,
-        warning: "",
-      };
+    for (const slot of slots) {
+      const startMin = parseTimeToMinutes(slot.startTime);
+      const endMin = parseTimeToMinutes(slot.endTime);
+
+      if (startMin === null || endMin === null) {
+        continue;
+      }
+
+      if (endMin < startMin) {
+        return {
+          valid: false,
+          minutes: 0,
+          hoursDecimal: 0,
+          formatted: "00:00",
+          lunchDeductedMinutes: 0,
+          warning: "Endzeit liegt vor der Startzeit.",
+        };
+      }
+
+      const grossMinutes = endMin - startMin;
+      const overlapStart = Math.max(startMin, LUNCH_START_MIN);
+      const overlapEnd = Math.min(endMin, LUNCH_END_MIN);
+      const lunchDeducted = Math.max(0, overlapEnd - overlapStart);
+      const netMinutes = Math.max(0, grossMinutes - lunchDeducted);
+
+      totalNetMinutes += netMinutes;
+      totalLunchDeducted += lunchDeducted;
     }
 
-    if (endMin < startMin) {
-      return {
-        valid: false,
-        minutes: 0,
-        hoursDecimal: 0,
-        formatted: "00:00",
-        lunchDeductedMinutes: 0,
-        warning: "Endzeit liegt vor der Startzeit.",
-      };
-    }
-
-    const grossMinutes = endMin - startMin;
-    const overlapStart = Math.max(startMin, LUNCH_START_MIN);
-    const overlapEnd = Math.min(endMin, LUNCH_END_MIN);
-    const lunchDeductedMinutes = Math.max(0, overlapEnd - overlapStart);
-    const netMinutes = Math.max(0, grossMinutes - lunchDeductedMinutes);
-    const hoursDecimal = Math.round((netMinutes / 60) * 100) / 100;
+    const hoursDecimal = Math.round((totalNetMinutes / 60) * 100) / 100;
 
     return {
       valid: true,
-      minutes: netMinutes,
+      minutes: totalNetMinutes,
       hoursDecimal,
-      formatted: formatMinutesAsHHMM(netMinutes),
-      lunchDeductedMinutes,
+      formatted: formatMinutesAsHHMM(totalNetMinutes),
+      lunchDeductedMinutes: totalLunchDeducted,
       warning: "",
     };
   }
@@ -260,6 +275,7 @@
       subject: 13,
       startTime,
       endTime,
+      timeSlots: [{ startTime, endTime }],
       description: "",
     };
   }
@@ -837,6 +853,103 @@
           subjectField.hidden = state.meta.weekType !== "SCHULE";
         }
 
+        action.timeSlots = getActionTimeSlots(action);
+        const timeSlotsContainer = rowEl.querySelector(
+          '[data-role="timeSlotsContainer"]'
+        );
+        const addSlotBtn = rowEl.querySelector('[data-action="add-timeslot"]');
+
+        const renderTimeSlots = () => {
+          timeSlotsContainer.innerHTML = "";
+          action.timeSlots.forEach((slot, slotIdx) => {
+            const slotRow = document.createElement("div");
+            slotRow.className = "time-slot-row";
+
+            const startField = document.createElement("div");
+            startField.className = "field";
+            const startLabel = document.createElement("label");
+            startLabel.textContent =
+              action.timeSlots.length > 1
+                ? `Startzeit ${slotIdx + 1}`
+                : "Startzeit";
+            const startInput = document.createElement("input");
+            startInput.type = "time";
+            startInput.value = slot.startTime || "";
+            startInput.addEventListener("input", () => {
+              slot.startTime = startInput.value;
+              if (slotIdx === 0) action.startTime = slot.startTime;
+              updateActionCalculationUI(rowEl, action);
+              updateDayTotalsUI(dayEl, day);
+              saveState();
+              updateSummaryAndPreview();
+            });
+            startField.append(startLabel, startInput);
+
+            const endField = document.createElement("div");
+            endField.className = "field";
+            const endLabel = document.createElement("label");
+            endLabel.textContent =
+              action.timeSlots.length > 1
+                ? `Endzeit ${slotIdx + 1}`
+                : "Endzeit";
+            const endInput = document.createElement("input");
+            endInput.type = "time";
+            endInput.value = slot.endTime || "";
+            endInput.addEventListener("input", () => {
+              slot.endTime = endInput.value;
+              if (slotIdx === action.timeSlots.length - 1) {
+                action.endTime = slot.endTime;
+              }
+              updateActionCalculationUI(rowEl, action);
+              updateDayTotalsUI(dayEl, day);
+              saveState();
+              updateSummaryAndPreview();
+            });
+            endField.append(endLabel, endInput);
+
+            slotRow.append(startField, endField);
+
+            if (action.timeSlots.length > 1) {
+              const removeSlotBtn = document.createElement("button");
+              removeSlotBtn.type = "button";
+              removeSlotBtn.className = "btn-icon remove-btn";
+              removeSlotBtn.title = "Zeitslot entfernen";
+              removeSlotBtn.setAttribute("aria-label", "Zeitslot entfernen");
+              removeSlotBtn.innerHTML = "&times;";
+              removeSlotBtn.addEventListener("click", () => {
+                action.timeSlots.splice(slotIdx, 1);
+                action.startTime = action.timeSlots[0]?.startTime || "";
+                action.endTime =
+                  action.timeSlots[action.timeSlots.length - 1]?.endTime || "";
+                renderTimeSlots();
+                updateActionCalculationUI(rowEl, action);
+                updateDayTotalsUI(dayEl, day);
+                saveState();
+                updateSummaryAndPreview();
+              });
+              slotRow.appendChild(removeSlotBtn);
+            }
+
+            timeSlotsContainer.appendChild(slotRow);
+          });
+        };
+
+        renderTimeSlots();
+
+        if (addSlotBtn) {
+          addSlotBtn.addEventListener("click", () => {
+            const lastSlot = action.timeSlots[action.timeSlots.length - 1];
+            const nextStart = lastSlot && lastSlot.endTime ? lastSlot.endTime : "09:00";
+            action.timeSlots.push({ startTime: nextStart, endTime: "" });
+            renderTimeSlots();
+            saveState();
+            const inputs = timeSlotsContainer.querySelectorAll('input[type="time"]');
+            if (inputs.length >= 2) {
+              inputs[inputs.length - 1].focus();
+            }
+          });
+        }
+
         const fields = rowEl.querySelectorAll("[data-field]");
         fields.forEach((input) => {
           const key = input.dataset.field;
@@ -1172,5 +1285,168 @@
     });
   }
 
+  function initNotebook() {
+    const NOTES_KEY = "berichtsheft_notebook_notes_v1";
+    const toggleBtn = document.getElementById("notebookToggleBtn");
+    const closeBtn = document.getElementById("notebookCloseBtn");
+    const backdrop = document.getElementById("notebookBackdrop");
+    const drawer = document.getElementById("notebookDrawer");
+    const form = document.getElementById("notebookForm");
+    const titleInput = document.getElementById("noteTitleInput");
+    const bodyInput = document.getElementById("noteBodyInput");
+    const notesList = document.getElementById("notesList");
+
+    if (!toggleBtn || !drawer || !form || !notesList) return;
+
+    let notes = [];
+    try {
+      const raw = localStorage.getItem(NOTES_KEY);
+      notes = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(notes)) notes = [];
+    } catch {
+      notes = [];
+    }
+
+    const saveNotes = () => {
+      try {
+        localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+      } catch {
+        // Ignore storage quota errors
+      }
+    };
+
+    const openDrawer = () => {
+      drawer.hidden = false;
+      if (backdrop) backdrop.hidden = false;
+      titleInput.focus();
+    };
+
+    const closeDrawer = () => {
+      drawer.hidden = true;
+      if (backdrop) backdrop.hidden = true;
+    };
+
+    const transferNoteToReport = (note) => {
+      if (!state.days || state.days.length === 0) {
+        state.days = buildWeekDays(state.meta.weekStart);
+      }
+      // Prefer currently expanded day, otherwise first day (Montag)
+      let targetDay = state.days.find((d) => d.collapsed === false);
+      if (!targetDay) {
+        targetDay = state.days[0];
+      }
+      state.days.forEach((d) => {
+        d.collapsed = d.id !== targetDay.id;
+      });
+
+      const defaultCategory =
+        state.meta.weekType === "SCHULE" ? "Berufsschule" : "Betrieb";
+      const lastAction = targetDay.actions[targetDay.actions.length - 1];
+      const nextStart =
+        lastAction && lastAction.endTime ? lastAction.endTime : "08:00";
+
+      const newAction = createDefaultAction(nextStart, "", defaultCategory);
+      newAction.title = note.title || "";
+      newAction.description = note.body || "";
+      targetDay.actions.push(newAction);
+
+      saveState();
+      renderDays();
+      updateSummaryAndPreview();
+      closeDrawer();
+      showToast("Notiz ins Berichtsheft übernommen.");
+    };
+
+    const renderNotes = () => {
+      notesList.innerHTML = "";
+      if (notes.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "card-hint";
+        empty.textContent = "Noch keine Notizen vorhanden.";
+        notesList.appendChild(empty);
+        return;
+      }
+
+      notes.forEach((note) => {
+        const card = document.createElement("article");
+        card.className = "note-card";
+
+        const header = document.createElement("div");
+        header.className = "note-card-header";
+
+        const titleWrap = document.createElement("div");
+        const h3 = document.createElement("h3");
+        h3.className = "note-card-title";
+        h3.textContent = note.title || "Ohne Titel";
+        const dateSpan = document.createElement("span");
+        dateSpan.className = "note-card-date";
+        dateSpan.textContent = note.createdAt || "";
+        titleWrap.append(h3, dateSpan);
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-icon";
+        delBtn.title = "Notiz löschen";
+        delBtn.setAttribute("aria-label", "Notiz löschen");
+        delBtn.innerHTML = "&times;";
+        delBtn.addEventListener("click", () => {
+          notes = notes.filter((n) => n.id !== note.id);
+          saveNotes();
+          renderNotes();
+        });
+
+        header.append(titleWrap, delBtn);
+
+        const body = document.createElement("p");
+        body.className = "note-card-body";
+        body.textContent = note.body || "";
+
+        const actions = document.createElement("div");
+        actions.className = "note-card-actions";
+        const transferBtn = document.createElement("button");
+        transferBtn.type = "button";
+        transferBtn.className = "btn btn-primary btn-sm";
+        transferBtn.textContent = "➕ Ins Berichtsheft";
+        transferBtn.addEventListener("click", () => transferNoteToReport(note));
+        actions.appendChild(transferBtn);
+
+        card.append(header, body, actions);
+        notesList.appendChild(card);
+      });
+    };
+
+    toggleBtn.addEventListener("click", openDrawer);
+    if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
+    if (backdrop) backdrop.addEventListener("click", closeDrawer);
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const title = titleInput.value.trim();
+      const body = bodyInput.value.trim();
+      if (!title && !body) return;
+
+      const now = new Date();
+      notes.unshift({
+        id: makeId(),
+        title: title || "Notiz",
+        body,
+        createdAt: now.toLocaleString("de-DE", {
+          day: "2-digit",
+          month: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      });
+      saveNotes();
+      renderNotes();
+      form.reset();
+      titleInput.focus();
+      showToast("Notiz gespeichert.");
+    });
+
+    renderNotes();
+  }
+
+  initNotebook();
   init();
 })();
